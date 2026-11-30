@@ -3,7 +3,7 @@ module github.com/neokapi/okapi-bridge/parity
 go 1.27.1
 
 require (
-	github.com/neokapi/neokapi v1.4.0-rc6
+	github.com/neokapi/neokapi v1.4.0-rc7
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/net v0.63.0
 	google.golang.org/grpc v1.85.0
