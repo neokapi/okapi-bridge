@@ -46,7 +46,36 @@ features:
         expected_fail: "bridge splits the line differently"
         block_count: 1
         first_block_text: "hello"
+  - id: overlay_native_mismatch
+    name: native disagrees with the spec, tagged by the runner
+    examples:
+      - name: wrong_text
+        input_xml: "hello"
+        block_count: 1
+        first_block_text: "goodbye"
+  - id: overlay_bridge_mismatch
+    name: only the bridge disagrees with the spec, tagged by the runner
+    examples:
+      - name: right_text
+        input_xml: "hello"
+        block_count: 1
+        first_block_text: "hello"
+  - id: overlay_stale
+    name: a runner tag names no example
+    examples:
+      - name: right_text
+        input_xml: "hello"
+        block_count: 1
+        first_block_text: "hello"
 `
+
+// overlayTags is the ParityRunner.ExpectedFail map each feature runs
+// with. Features absent here carry their tags in the spec.
+var overlayTags = map[string]map[string]string{
+	"overlay_native_mismatch": {"overlay_native_mismatch/wrong_text": "bridge splits the line differently"},
+	"overlay_bridge_mismatch": {"overlay_bridge_mismatch/right_text": "bridge splits the line differently"},
+	"overlay_stale":           {"overlay_stale/renamed_example": "bridge splits the line differently"},
+}
 
 // childEnv selects the feature the re-executed test binary runs.
 const childEnv = "PARITY_SPEC_EXPECTED_FAIL_CHILD"
@@ -89,9 +118,10 @@ func TestExpectedFailChild(t *testing.T) {
 	}
 	s.Features = kept
 	r := &ParityRunner{
-		Spec:      s,
-		NewReader: func(string) format.DataFormatReader { return plaintext.NewReader() },
-		runBridge: fakeBridge(feature),
+		Spec:         s,
+		NewReader:    func(string) format.DataFormatReader { return plaintext.NewReader() },
+		runBridge:    fakeBridge(feature),
+		ExpectedFail: overlayTags[feature],
 	}
 	r.Run(t)
 }
@@ -108,6 +138,9 @@ func TestExpectedFailCoversOnlyTheBridge(t *testing.T) {
 		{"native_mismatch", true, `native: first_block_text: want "goodbye", got "hello"`},
 		{"native_mismatch_bridge_error", true, `native: first_block_text: want "goodbye", got "hello"`},
 		{"bridge_mismatch", false, "expected_fail (bridge splits the line differently): bridge:"},
+		{"overlay_native_mismatch", true, `native: first_block_text: want "goodbye", got "hello"`},
+		{"overlay_bridge_mismatch", false, "expected_fail (bridge splits the line differently): bridge:"},
+		{"overlay_stale", true, `ExpectedFail tag "overlay_stale/renamed_example" matches no example`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.feature, func(t *testing.T) {

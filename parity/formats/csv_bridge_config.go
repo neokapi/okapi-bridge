@@ -39,21 +39,21 @@ import (
 // Field/value mappings (verified against
 // net.sf.okapi.filters.table.{base,csv}.Parameters):
 //
-//	separator (string)            → fieldDelimiter (string, verbatim)
-//	textQualifier (string)        → textQualifier (string, verbatim)
-//	hasHeader=true (bool)         → columnNamesLineNum=1, valuesStartLineNum=2,
-//	                                sendHeaderMode=0 (SEND_HEADER_NONE)
-//	hasHeader=false               → columnNamesLineNum=0, valuesStartLineNum=1,
-//	                                sendHeaderMode=0
-//	columnNamesRow (int)          → columnNamesLineNum (1-based, verbatim)
-//	valuesStartRow (int)          → valuesStartLineNum (1-based, verbatim)
-//	translatableColumns ([]int0)  → sourceColumns ("1,3" 1-based CSV) +
-//	                                sendColumnsMode=1 (SEND_COLUMNS_LISTED)
-//	keyColumns ([]int0)           → sourceIdColumns ("1,2" 1-based CSV)
-//	commentColumns ([]int0)       → commentColumns ("2" 1-based CSV)
-//	trimValues=true (bool)        → trimMode=2 (TRIM_ALL) + trimLeading/
-//	                                trimTrailing=true
-//	trimValues=false              → trimMode=0 (TRIM_NONE)
+//	separator (string)             → fieldDelimiter (string, verbatim)
+//	text_qualifier (string)        → textQualifier (string, verbatim)
+//	has_header=true (bool)         → columnNamesLineNum=1, valuesStartLineNum=2,
+//	                                 sendHeaderMode=0 (SEND_HEADER_NONE)
+//	has_header=false               → columnNamesLineNum=0, valuesStartLineNum=1,
+//	                                 sendHeaderMode=0
+//	column_names_row (int)         → columnNamesLineNum (1-based, verbatim)
+//	values_start_row (int)         → valuesStartLineNum (1-based, verbatim)
+//	translatable_columns ([]int0)  → sourceColumns ("1,3" 1-based CSV) +
+//	                                 sendColumnsMode=1 (SEND_COLUMNS_LISTED)
+//	key_columns ([]int0)           → sourceIdColumns ("1,2" 1-based CSV)
+//	comment_columns ([]int0)       → commentColumns ("2" 1-based CSV)
+//	trim_values=true (bool)        → trimMode=2 (TRIM_ALL) + trimLeading/
+//	                                 trimTrailing=true
+//	trim_values=false              → trimMode=0 (TRIM_NONE)
 //
 // targetColumns is forced empty: the upstream default ("2") would treat
 // the second column as a localised target (multilingual mode) rather
@@ -90,17 +90,17 @@ func csvBridgeConfig(cfg map[string]any) (map[string]any, error) {
 			}
 			p.fieldDelimiter = s
 
-		case "textQualifier":
+		case "text_qualifier":
 			s, ok := val.(string)
 			if !ok {
-				return nil, fmt.Errorf("csvBridgeConfig: textQualifier: expected string, got %T", val)
+				return nil, fmt.Errorf("csvBridgeConfig: text_qualifier: expected string, got %T", val)
 			}
 			p.textQualifier = s
 
-		case "hasHeader":
+		case "has_header":
 			b, ok := val.(bool)
 			if !ok {
-				return nil, fmt.Errorf("csvBridgeConfig: hasHeader: expected bool, got %T", val)
+				return nil, fmt.Errorf("csvBridgeConfig: has_header: expected bool, got %T", val)
 			}
 			if b {
 				p.columnNamesLineNum = 1
@@ -111,46 +111,46 @@ func csvBridgeConfig(cfg map[string]any) (map[string]any, error) {
 			}
 			p.sendHeaderMode = 0
 
-		case "columnNamesRow":
-			n, err := asInt(val, "columnNamesRow")
+		case "column_names_row":
+			n, err := asInt(val, "column_names_row")
 			if err != nil {
 				return nil, err
 			}
 			p.columnNamesLineNum = n
 
-		case "valuesStartRow":
-			n, err := asInt(val, "valuesStartRow")
+		case "values_start_row":
+			n, err := asInt(val, "values_start_row")
 			if err != nil {
 				return nil, err
 			}
 			p.valuesStartLineNum = n
 
-		case "translatableColumns":
+		case "translatable_columns":
 			cols, err := intSliceToOneBasedCSV(val)
 			if err != nil {
-				return nil, fmt.Errorf("csvBridgeConfig: translatableColumns: %w", err)
+				return nil, fmt.Errorf("csvBridgeConfig: translatable_columns: %w", err)
 			}
 			p.sourceColumns = cols
 			p.sendColumnsMode = 1 // SEND_COLUMNS_LISTED — only listed columns
 
-		case "keyColumns":
+		case "key_columns":
 			cols, err := intSliceToOneBasedCSV(val)
 			if err != nil {
-				return nil, fmt.Errorf("csvBridgeConfig: keyColumns: %w", err)
+				return nil, fmt.Errorf("csvBridgeConfig: key_columns: %w", err)
 			}
 			p.sourceIDColumns = cols
 
-		case "commentColumns":
+		case "comment_columns":
 			cols, err := intSliceToOneBasedCSV(val)
 			if err != nil {
-				return nil, fmt.Errorf("csvBridgeConfig: commentColumns: %w", err)
+				return nil, fmt.Errorf("csvBridgeConfig: comment_columns: %w", err)
 			}
 			p.commentColumns = cols
 
-		case "trimValues":
+		case "trim_values":
 			b, ok := val.(bool)
 			if !ok {
-				return nil, fmt.Errorf("csvBridgeConfig: trimValues: expected bool, got %T", val)
+				return nil, fmt.Errorf("csvBridgeConfig: trim_values: expected bool, got %T", val)
 			}
 			if b {
 				p.trimMode = 2 // TRIM_ALL — trim qualified + non-qualified
@@ -162,10 +162,10 @@ func csvBridgeConfig(cfg map[string]any) (map[string]any, error) {
 				p.trimTrailing = false
 			}
 
-		case "useCodeFinder":
+		case "use_code_finder":
 			b, ok := val.(bool)
 			if !ok {
-				return nil, fmt.Errorf("csvBridgeConfig: useCodeFinder: expected bool, got %T", val)
+				return nil, fmt.Errorf("csvBridgeConfig: use_code_finder: expected bool, got %T", val)
 			}
 			p.useCodeFinder = b
 

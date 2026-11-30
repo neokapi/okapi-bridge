@@ -37,14 +37,14 @@ func TestCsvBridgeConfig(t *testing.T) {
 		assert.Contains(t, requireFprm(t, out), "fieldDelimiter=\t\n")
 	})
 
-	t.Run("textQualifier_verbatim", func(t *testing.T) {
-		out, err := csvBridgeConfig(map[string]any{"textQualifier": "'"})
+	t.Run("text_qualifier_verbatim", func(t *testing.T) {
+		out, err := csvBridgeConfig(map[string]any{"text_qualifier": "'"})
 		require.NoError(t, err)
 		assert.Contains(t, requireFprm(t, out), "textQualifier='\n")
 	})
 
-	t.Run("hasHeader_true", func(t *testing.T) {
-		out, err := csvBridgeConfig(map[string]any{"hasHeader": true})
+	t.Run("has_header_true", func(t *testing.T) {
+		out, err := csvBridgeConfig(map[string]any{"has_header": true})
 		require.NoError(t, err)
 		fprm := requireFprm(t, out)
 		assert.Contains(t, fprm, "columnNamesLineNum.i=1\n")
@@ -52,44 +52,44 @@ func TestCsvBridgeConfig(t *testing.T) {
 		assert.Contains(t, fprm, "sendHeaderMode.i=0\n")
 	})
 
-	t.Run("hasHeader_false", func(t *testing.T) {
-		out, err := csvBridgeConfig(map[string]any{"hasHeader": false})
+	t.Run("has_header_false", func(t *testing.T) {
+		out, err := csvBridgeConfig(map[string]any{"has_header": false})
 		require.NoError(t, err)
 		fprm := requireFprm(t, out)
 		assert.Contains(t, fprm, "columnNamesLineNum.i=0\n")
 		assert.Contains(t, fprm, "valuesStartLineNum.i=1\n")
 	})
 
-	t.Run("columnNamesRow_and_valuesStartRow", func(t *testing.T) {
-		out, err := csvBridgeConfig(map[string]any{"columnNamesRow": 2, "valuesStartRow": 4})
+	t.Run("column_names_row_and_valuesStartRow", func(t *testing.T) {
+		out, err := csvBridgeConfig(map[string]any{"column_names_row": 2, "values_start_row": 4})
 		require.NoError(t, err)
 		fprm := requireFprm(t, out)
 		assert.Contains(t, fprm, "columnNamesLineNum.i=2\n")
 		assert.Contains(t, fprm, "valuesStartLineNum.i=4\n")
 	})
 
-	t.Run("translatableColumns_zero_based_to_one_based_listed", func(t *testing.T) {
-		out, err := csvBridgeConfig(map[string]any{"translatableColumns": []any{0, 2}})
+	t.Run("translatable_columns_zero_based_to_one_based_listed", func(t *testing.T) {
+		out, err := csvBridgeConfig(map[string]any{"translatable_columns": []any{0, 2}})
 		require.NoError(t, err)
 		fprm := requireFprm(t, out)
 		assert.Contains(t, fprm, "sourceColumns=1,3\n")
 		assert.Contains(t, fprm, "sendColumnsMode.i=1\n") // SEND_COLUMNS_LISTED
 	})
 
-	t.Run("keyColumns_to_sourceIdColumns", func(t *testing.T) {
-		out, err := csvBridgeConfig(map[string]any{"keyColumns": []any{0, 1}})
+	t.Run("key_columns_to_sourceIdColumns", func(t *testing.T) {
+		out, err := csvBridgeConfig(map[string]any{"key_columns": []any{0, 1}})
 		require.NoError(t, err)
 		assert.Contains(t, requireFprm(t, out), "sourceIdColumns=1,2\n")
 	})
 
-	t.Run("commentColumns_one_based", func(t *testing.T) {
-		out, err := csvBridgeConfig(map[string]any{"commentColumns": []any{1}})
+	t.Run("comment_columns_one_based", func(t *testing.T) {
+		out, err := csvBridgeConfig(map[string]any{"comment_columns": []any{1}})
 		require.NoError(t, err)
 		assert.Contains(t, requireFprm(t, out), "commentColumns=2\n")
 	})
 
-	t.Run("trimValues_true", func(t *testing.T) {
-		out, err := csvBridgeConfig(map[string]any{"trimValues": true})
+	t.Run("trim_values_true", func(t *testing.T) {
+		out, err := csvBridgeConfig(map[string]any{"trim_values": true})
 		require.NoError(t, err)
 		fprm := requireFprm(t, out)
 		assert.Contains(t, fprm, "trimMode.i=2\n")
@@ -104,76 +104,76 @@ func TestCsvBridgeConfig(t *testing.T) {
 	})
 
 	t.Run("wrong_type_errors", func(t *testing.T) {
-		_, err := csvBridgeConfig(map[string]any{"hasHeader": "yes"})
+		_, err := csvBridgeConfig(map[string]any{"has_header": "yes"})
 		require.Error(t, err)
 	})
 }
 
 // TestXmlstreamBridgeConfig pins the neokapi→Okapi xmlstream config
-// translation: shorthand camelCase keys expand into the long-form
+// translation: shorthand snake_case keys expand into the long-form
 // Okapi YAML keys (elements / attributes / exclude_by_default /
 // preserve_whitespace) that the bridge's YAML deep-merge applies.
 func TestXmlstreamBridgeConfig(t *testing.T) {
-	t.Run("translatableElements_to_include_with_exclude_by_default", func(t *testing.T) {
+	t.Run("translatable_elements_to_include_with_exclude_by_default", func(t *testing.T) {
 		out, err := xmlstreamBridgeConfig(map[string]any{
-			"translatableElements": []any{"title", "description"},
+			"translatable_elements": []any{"title", "description"},
 		})
 		require.NoError(t, err)
 		assert.Equal(t, true, out["exclude_by_default"],
-			"translatableElements is an opt-in whitelist → exclude_by_default")
+			"translatable_elements is an opt-in whitelist → exclude_by_default")
 		elements, ok := out["elements"].(map[string]any)
 		require.True(t, ok, "elements map present")
 		assert.Equal(t, ruleTypes("INCLUDE"), elements["title"])
 		assert.Equal(t, ruleTypes("INCLUDE"), elements["description"])
 	})
 
-	t.Run("excludeByDefault_to_underscore", func(t *testing.T) {
-		out, err := xmlstreamBridgeConfig(map[string]any{"excludeByDefault": true})
+	t.Run("exclude_by_default_passes_through", func(t *testing.T) {
+		out, err := xmlstreamBridgeConfig(map[string]any{"exclude_by_default": true})
 		require.NoError(t, err)
 		assert.Equal(t, true, out["exclude_by_default"])
 	})
 
-	t.Run("excludeByDefault_false_is_emitted", func(t *testing.T) {
-		out, err := xmlstreamBridgeConfig(map[string]any{"excludeByDefault": false})
+	t.Run("exclude_by_default_false_is_emitted", func(t *testing.T) {
+		out, err := xmlstreamBridgeConfig(map[string]any{"exclude_by_default": false})
 		require.NoError(t, err)
 		v, ok := out["exclude_by_default"]
 		require.True(t, ok, "explicit false must be emitted")
 		assert.Equal(t, false, v)
 	})
 
-	t.Run("explicit_excludeByDefault_wins_over_translatableElements_implication", func(t *testing.T) {
+	t.Run("explicit_exclude_by_default_wins_over_translatable_elements_implication", func(t *testing.T) {
 		out, err := xmlstreamBridgeConfig(map[string]any{
-			"translatableElements": []any{"title"},
-			"excludeByDefault":     false,
+			"translatable_elements": []any{"title"},
+			"exclude_by_default":    false,
 		})
 		require.NoError(t, err)
 		assert.Equal(t, false, out["exclude_by_default"],
-			"an explicit excludeByDefault must override the translatableElements implication")
+			"an explicit exclude_by_default must override the translatable_elements implication")
 	})
 
-	t.Run("preserveWhitespace_to_underscore", func(t *testing.T) {
-		out, err := xmlstreamBridgeConfig(map[string]any{"preserveWhitespace": true})
+	t.Run("preserve_whitespace_passes_through", func(t *testing.T) {
+		out, err := xmlstreamBridgeConfig(map[string]any{"preserve_whitespace": true})
 		require.NoError(t, err)
 		assert.Equal(t, true, out["preserve_whitespace"])
 	})
 
-	t.Run("parser_preserveWhitespace_subkey", func(t *testing.T) {
+	t.Run("parser_preserve_whitespace_subkey", func(t *testing.T) {
 		out, err := xmlstreamBridgeConfig(map[string]any{
-			"parser": map[string]any{"preserveWhitespace": true, "assumeWellformed": true},
+			"parser": map[string]any{"preserve_whitespace": true, "assume_wellformed": true},
 		})
 		require.NoError(t, err)
 		assert.Equal(t, true, out["preserve_whitespace"])
-		// assumeWellformed is intentionally dropped.
-		_, hasAssume := out["assumeWellformed"]
+		// assume_wellformed is intentionally dropped.
+		_, hasAssume := out["assume_wellformed"]
 		assert.False(t, hasAssume)
 	})
 
 	t.Run("element_shorthands_map_to_rule_types", func(t *testing.T) {
 		out, err := xmlstreamBridgeConfig(map[string]any{
-			"inlineElements":             []any{"b"},
-			"excludedElements":           []any{"pre"},
-			"preserveWhitespaceElements": []any{"code"},
-			"groupElements":              []any{"ul"},
+			"inline_elements":              []any{"b"},
+			"excluded_elements":            []any{"pre"},
+			"preserve_whitespace_elements": []any{"code"},
+			"group_elements":               []any{"ul"},
 		})
 		require.NoError(t, err)
 		elements, ok := out["elements"].(map[string]any)
@@ -182,14 +182,14 @@ func TestXmlstreamBridgeConfig(t *testing.T) {
 		assert.Equal(t, ruleTypes("EXCLUDE"), elements["pre"])
 		assert.Equal(t, ruleTypes("PRESERVE_WHITESPACE"), elements["code"])
 		assert.Equal(t, ruleTypes("GROUP"), elements["ul"])
-		// excludeByDefault is NOT implied by these shorthands.
+		// exclude_by_default is NOT implied by these shorthands.
 		_, hasExclude := out["exclude_by_default"]
 		assert.False(t, hasExclude)
 	})
 
-	t.Run("translatableAttributes_to_attribute_trans", func(t *testing.T) {
+	t.Run("translatable_attributes_to_attribute_trans", func(t *testing.T) {
 		out, err := xmlstreamBridgeConfig(map[string]any{
-			"translatableAttributes": []any{"title", "alt"},
+			"translatable_attributes": []any{"title", "alt"},
 		})
 		require.NoError(t, err)
 		attrs, ok := out["attributes"].(map[string]any)
@@ -198,15 +198,40 @@ func TestXmlstreamBridgeConfig(t *testing.T) {
 		assert.Equal(t, ruleTypes("ATTRIBUTE_TRANS"), attrs["alt"])
 	})
 
-	t.Run("explicit_elements_and_attributes_pass_through", func(t *testing.T) {
-		elementRule := map[string]any{"ruleTypes": []any{"EXCLUDE"}}
+	t.Run("explicit_elements_and_attributes_rename_rule_keys", func(t *testing.T) {
 		out, err := xmlstreamBridgeConfig(map[string]any{
-			"elements": map[string]any{"pre": elementRule},
+			"elements": map[string]any{"item": map[string]any{
+				"rule_types":    []any{"INCLUDE"},
+				"conditions":    []any{"translate", "EQUALS", "y"},
+				"id_attributes": []any{"id"},
+			}},
+			"attributes": map[string]any{"name": map[string]any{
+				"rule_types":          []any{"ATTRIBUTE_ID"},
+				"only_these_elements": []any{"string"},
+			}},
 		})
 		require.NoError(t, err)
 		elements, ok := out["elements"].(map[string]any)
 		require.True(t, ok)
-		assert.Equal(t, elementRule, elements["pre"])
+		assert.Equal(t, map[string]any{
+			"ruleTypes":    []any{"INCLUDE"},
+			"conditions":   []any{"translate", "EQUALS", "y"},
+			"idAttributes": []any{"id"},
+		}, elements["item"])
+		attrs, ok := out["attributes"].(map[string]any)
+		require.True(t, ok)
+		assert.Equal(t, map[string]any{
+			"ruleTypes":         []any{"ATTRIBUTE_ID"},
+			"onlyTheseElements": []any{"string"},
+		}, attrs["name"])
+	})
+
+	t.Run("id_attributes_to_attribute_id", func(t *testing.T) {
+		out, err := xmlstreamBridgeConfig(map[string]any{"id_attributes": []any{"name"}})
+		require.NoError(t, err)
+		attrs, ok := out["attributes"].(map[string]any)
+		require.True(t, ok)
+		assert.Equal(t, ruleTypes("ATTRIBUTE_ID"), attrs["name"])
 	})
 
 	t.Run("unknown_key_errors", func(t *testing.T) {
@@ -216,7 +241,7 @@ func TestXmlstreamBridgeConfig(t *testing.T) {
 	})
 
 	t.Run("wrong_type_errors", func(t *testing.T) {
-		_, err := xmlstreamBridgeConfig(map[string]any{"preserveWhitespace": "yes"})
+		_, err := xmlstreamBridgeConfig(map[string]any{"preserve_whitespace": "yes"})
 		require.Error(t, err)
 	})
 }

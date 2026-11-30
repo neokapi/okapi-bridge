@@ -43,8 +43,9 @@ type ParityRunner struct {
 	NewReader func(variant string) format.DataFormatReader
 
 	// BridgeConfig translates the merged spec config (neokapi-keyed)
-	// into the bridge daemon's expected key/value shape. Returns the
-	// input untouched if nil. Use this when the bridge filter expects
+	// into the bridge daemon's expected key/value shape. When nil, the
+	// runner renames each key to its spec.yaml `okapi_param:` (see
+	// OkapiParams). Set it when the bridge filter expects
 	// different parameter names than the canonical neokapi ones (e.g.
 	// csv's "separator" vs Okapi's "fieldDelimiter") or when neokapi
 	// defaults need to be forced onto the bridge to make defaults
@@ -55,6 +56,14 @@ type ParityRunner struct {
 	// bridge dispatch goes through translation. spec.yaml stays
 	// monolingual in neokapi terms.
 	BridgeConfig func(cfg map[string]any) (map[string]any, error)
+
+	// ExpectedFail holds expected_fail tags kept in this repository, keyed
+	// by "<feature id>/<example name>". A tag applies where the example's
+	// spec.yaml sets none, and it covers only the bridge side, exactly as
+	// a spec.yaml tag does. Each reason names the Okapi or bridge
+	// behaviour that differs. A key that matches no example fails the
+	// run, so a tag cannot outlive the example it describes.
+	ExpectedFail map[string]string
 
 	// runBridge dispatches a request to the bridge. Nil means
 	// parity.TryRunBridge; tests set it to run without a daemon.
@@ -95,10 +104,24 @@ func (r *ParityRunner) Run(t *testing.T) {
 		t.Skipf("subfilter spec %q: parity bridge runner skipped (no standalone dispatch path)", r.Spec.Format)
 		return
 	}
+	known := map[string]bool{}
+	for _, feat := range r.Spec.Features {
+		for _, ex := range feat.Examples {
+			known[feat.ID+"/"+ex.Name] = true
+		}
+	}
+	for key := range r.ExpectedFail {
+		if !known[key] {
+			t.Errorf("ExpectedFail tag %q matches no example in the %s spec", key, r.Spec.Format)
+		}
+	}
 	for _, feat := range r.Spec.Features {
 
 		t.Run(feat.ID, func(t *testing.T) {
 			for _, ex := range feat.Examples {
+				if ex.ExpectedFail == "" {
+					ex.ExpectedFail = r.ExpectedFail[feat.ID+"/"+ex.Name]
+				}
 
 				t.Run(ex.Name, func(t *testing.T) {
 					r.runExample(t, feat, ex)
@@ -149,15 +172,15 @@ func (r *ParityRunner) runExample(t *testing.T, feat formatspec.Feature, ex form
 	}
 
 	cfg := formatspec.MergeConfig(feat.Config, ex.Config)
-	bridgeCfg := cfg
-	if r.BridgeConfig != nil {
-		translated, err := r.BridgeConfig(cfg)
-		if err != nil {
-			status = "fail"
-			detail = "bridge config translate: " + err.Error()
-			t.Fatalf("bridge config translate: %v", err)
-		}
-		bridgeCfg = translated
+	translate := r.BridgeConfig
+	if translate == nil {
+		translate = func(cfg map[string]any) (map[string]any, error) { return OkapiParams(r.Spec, cfg) }
+	}
+	bridgeCfg, err := translate(cfg)
+	if err != nil {
+		status = "fail"
+		detail = "bridge config translate: " + err.Error()
+		t.Fatalf("bridge config translate: %v", err)
 	}
 	bridgeReq := parity.BridgeRequest{
 		// BridgeClass()/BridgeConfigID let a config-preset spec.yaml dispatch
