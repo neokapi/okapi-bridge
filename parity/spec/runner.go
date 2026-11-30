@@ -32,9 +32,12 @@ var LoadSpec = formatspec.Load
 //
 // Native and bridge are evaluated independently against the spec's
 // assertions so a divergence on one side doesn't mask a divergence on
-// the other. A third check (CompareBlockText) compares bridge output
-// to native output on the same input — the cross-implementation
-// parity signal.
+// the other. A third check compares bridge block text to native block
+// text on the same input, the cross-implementation parity signal.
+//
+// An example's expected_fail tag covers only the bridge side: a bridge
+// error, a bridge assertion failure, or bridge text that differs from
+// native. A native error or native assertion failure always fails.
 type ParityRunner struct {
 	Spec      *Spec
 	NewReader func(variant string) format.DataFormatReader
@@ -52,6 +55,10 @@ type ParityRunner struct {
 	// bridge dispatch goes through translation. spec.yaml stays
 	// monolingual in neokapi terms.
 	BridgeConfig func(cfg map[string]any) (map[string]any, error)
+
+	// runBridge dispatches a request to the bridge. Nil means
+	// parity.TryRunBridge; tests set it to run without a daemon.
+	runBridge func(t *testing.T, req parity.BridgeRequest) ([]*model.Part, error)
 }
 
 // Run drives every Feature × Example as a parity subtest. Outcomes
@@ -119,7 +126,7 @@ func (r *ParityRunner) runExample(t *testing.T, feat formatspec.Feature, ex form
 
 	// class: invalid cases assert the NATIVE reader rejects malformed input
 	// cleanly (NativeRunner.runInvalid). There is no successful extraction to
-	// compare head-to-head, so the bridge parity runner skips them — robustness
+	// compare head-to-head, so the bridge parity runner skips them. Robustness
 	// is the native runner's concern, not a cross-implementation parity claim.
 	if ex.CaseClass() == formatspec.ClassInvalid {
 		status = "skip"
@@ -163,32 +170,31 @@ func (r *ParityRunner) runExample(t *testing.T, feat formatspec.Feature, ex form
 		FilterParams: parity.StringifyParams(bridgeCfg),
 	}
 
-	bridge, err := parity.TryRunBridge(t, bridgeReq)
-	if err != nil {
-		if ex.ExpectedFail != "" {
-			status = "expected_fail"
-			detail = "bridge error: " + err.Error()
-			t.Logf("expected_fail: bridge error %v", err)
-			return
-		}
-		status = "fail"
-		detail = "bridge: " + err.Error()
-		t.Errorf("bridge: %v", err)
-		return
+	runBridge := r.runBridge
+	if runBridge == nil {
+		runBridge = parity.TryRunBridge
 	}
-
-	bridgeFails := formatspec.EvalAssertions(bridge, ex.Assertions)
+	bridge, bridgeErr := runBridge(t, bridgeReq)
 
 	// Bridge-only examples skip the native side and compare only
 	// against the bridge output.
 	if ex.BridgeOnly {
+		var bridgeFails []string
+		if bridgeErr == nil {
+			bridgeFails = formatspec.EvalAssertions(bridge, ex.Assertions)
+		}
 		switch {
+		case ex.ExpectedFail != "" && (bridgeErr != nil || len(bridgeFails) > 0):
+			status = "expected_fail"
+			detail = ex.ExpectedFail
+			logExpectedFail(t, ex.ExpectedFail, bridgeErr, bridgeFails, false)
 		case ex.ExpectedFail != "":
 			status = "expected_fail"
 			detail = ex.ExpectedFail
-			for _, msg := range bridgeFails {
-				t.Logf("expected_fail (%s): bridge: %s", ex.ExpectedFail, msg)
-			}
+		case bridgeErr != nil:
+			status = "fail"
+			detail = "bridge: " + bridgeErr.Error()
+			t.Errorf("bridge: %v", bridgeErr)
 		case len(bridgeFails) > 0:
 			status = "fail"
 			detail = "bridge violates spec: " + strings.Join(bridgeFails, "; ")
@@ -199,25 +205,44 @@ func (r *ParityRunner) runExample(t *testing.T, feat formatspec.Feature, ex form
 		return
 	}
 
+	// The native reader is judged against the spec on every head-to-head
+	// example. An expected_fail tag names a difference between the bridge
+	// and the spec or native, so it never excuses a native error or a
+	// native assertion failure.
 	native, nativeErr := r.runNative(feat, ex, input)
 	if nativeErr != nil {
-		if ex.ExpectedFail != "" {
-			status = "expected_fail"
-			detail = "native error: " + nativeErr.Error()
-			t.Logf("expected_fail: native error %v", nativeErr)
-			return
-		}
 		status = "fail"
 		detail = "native: " + nativeErr.Error()
 		t.Errorf("native: %v", nativeErr)
 		return
 	}
+	if nativeFails := formatspec.EvalAssertions(native, ex.Assertions); len(nativeFails) > 0 {
+		status = "fail"
+		detail = "native violates spec: " + strings.Join(nativeFails, "; ")
+		for _, msg := range nativeFails {
+			t.Errorf("native: %s", msg)
+		}
+		return
+	}
 
-	nativeFails := formatspec.EvalAssertions(native, ex.Assertions)
+	if bridgeErr != nil {
+		if ex.ExpectedFail != "" {
+			status = "expected_fail"
+			detail = "bridge error: " + bridgeErr.Error()
+			t.Logf("expected_fail (%s): bridge error %v", ex.ExpectedFail, bridgeErr)
+			return
+		}
+		status = "fail"
+		detail = "bridge: " + bridgeErr.Error()
+		t.Errorf("bridge: %v", bridgeErr)
+		return
+	}
+
+	bridgeFails := formatspec.EvalAssertions(bridge, ex.Assertions)
 
 	// Bytewise parity (bridge text == native text) is a stricter
 	// audit than the spec contract. We compute it but downgrade to
-	// a logged warning when both sides pass the spec independently —
+	// a logged warning when both sides pass the spec independently;
 	// the spec is the authoritative contract. Examples that demand
 	// byte-equivalent output set ParityStrict.
 	bridgeTexts := formatspec.BlockTexts(bridge)
@@ -227,39 +252,16 @@ func (r *ParityRunner) runExample(t *testing.T, feat formatspec.Feature, ex form
 	if ex.ExpectedFail != "" {
 		status = "expected_fail"
 		detail = ex.ExpectedFail
-		for _, msg := range bridgeFails {
-			t.Logf("expected_fail (%s): bridge: %s", ex.ExpectedFail, msg)
-		}
-		for _, msg := range nativeFails {
-			t.Logf("expected_fail (%s): native: %s", ex.ExpectedFail, msg)
-		}
-		if !parityOK {
-			t.Logf("expected_fail (%s): bridge != native (bytewise)", ex.ExpectedFail)
-		}
+		logExpectedFail(t, ex.ExpectedFail, nil, bridgeFails, !parityOK)
 		return
 	}
 
 	switch {
-	case len(bridgeFails) > 0 && len(nativeFails) > 0:
-		status = "fail"
-		detail = "assertions fail on both sides"
-		for _, msg := range bridgeFails {
-			t.Errorf("bridge: %s", msg)
-		}
-		for _, msg := range nativeFails {
-			t.Errorf("native: %s", msg)
-		}
 	case len(bridgeFails) > 0:
 		status = "fail"
 		detail = "bridge violates spec: " + strings.Join(bridgeFails, "; ")
 		for _, msg := range bridgeFails {
 			t.Errorf("bridge: %s", msg)
-		}
-	case len(nativeFails) > 0:
-		status = "fail"
-		detail = "native violates spec: " + strings.Join(nativeFails, "; ")
-		for _, msg := range nativeFails {
-			t.Errorf("native: %s", msg)
 		}
 	case !parityOK && ex.ParityStrict:
 		status = "fail"
@@ -272,6 +274,21 @@ func (r *ParityRunner) runExample(t *testing.T, feat formatspec.Feature, ex form
 		status = "parity_warn"
 		detail = "bridge != native (bytewise), and both pass spec assertions independently"
 		t.Logf("parity_warn: bridge=%v native=%v", bridgeTexts, nativeTexts)
+	}
+}
+
+// logExpectedFail records the bridge-side differences an expected_fail
+// tag covers.
+func logExpectedFail(t *testing.T, reason string, bridgeErr error, bridgeFails []string, textDiffers bool) {
+	t.Helper()
+	if bridgeErr != nil {
+		t.Logf("expected_fail (%s): bridge error %v", reason, bridgeErr)
+	}
+	for _, msg := range bridgeFails {
+		t.Logf("expected_fail (%s): bridge: %s", reason, msg)
+	}
+	if textDiffers {
+		t.Logf("expected_fail (%s): bridge != native (bytewise)", reason)
 	}
 }
 
@@ -295,8 +312,8 @@ func (r *ParityRunner) runNative(feat formatspec.Feature, ex formatspec.Example,
 	// Parity measures faithfulness to the Okapi bridge, which has no notion of
 	// surfacing non-translatable contextual content (code/verbatim/etc.) as
 	// content blocks. Native readers default that surfacing ON (an ingestion
-	// convenience), so for the head-to-head we force it OFF — the matching
-	// semantic config — leaving such content in skeleton exactly as before.
+	// convenience), so for the head-to-head we force it OFF, the matching
+	// semantic config, leaving such content in skeleton exactly as before.
 	if c := reader.Config(); c != nil {
 		if d, ok := c.(interface{ SetExtractNonTranslatableContent(bool) }); ok {
 			d.SetExtractNonTranslatableContent(false)
