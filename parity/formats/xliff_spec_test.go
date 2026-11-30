@@ -24,6 +24,16 @@ func TestParityXliffSpec(t *testing.T) {
 	r := &parityspec.ParityRunner{
 		Spec:      s,
 		NewReader: func(_ string) format.DataFormatReader { return xlifffmt.NewReader() },
+		ExpectedFail: map[string]string{
+			// Okapi's XLIFFFilter keeps the space between two <mrk
+			// mtype="seg"> elements as a non-segment TextPart of the
+			// source TextContainer. The bridge's EventConverter transfers
+			// only tc.getSegments(), so that space never reaches the
+			// Block and the bridge reads "First sentence.Second
+			// sentence.". neokapi reads the space as an ignorable span
+			// (#3955).
+			"seg_source_segmentation/two_segments": "bridge drops the inter-segment text Okapi's XLIFFFilter keeps as a non-segment TextPart between <mrk mtype=\"seg\"> elements (EventConverter transfers only TextContainer.getSegments())",
+		},
 	}
 	r.Run(t)
 }

@@ -1,0 +1,14 @@
+format: markdown
+fixtures:
+  img_w_alt_attr_original.md:
+    severity: bug
+    issue: 3965
+    summary: "neokapi v1.4.0-rc6 no longer extracts the alt text of an <img> inside a one-line <a> HTML block, so native leaves it untranslated where Okapi pseudo-translates it. Clears when the markdown reader extracts it again (it did at v1.3.0-rc9)."
+  multiple-segments.md:
+    severity: bug
+    issue: 3965
+    summary: "Same as img_w_alt_attr_original.md: the alt text of <img> inside <a ...></a> is not extracted by the v1.4.0-rc6 markdown reader."
+  example5.md:
+    severity: bug
+    issue: 3966
+    summary: "neokapi v1.4.0-rc6 extracts the link reference definition label [john gruber] as its own Block and rewrites it; Okapi keeps the label as skeleton. Clears when the reader settles how a definition label follows its shortcut reference."
