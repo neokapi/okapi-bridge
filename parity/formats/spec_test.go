@@ -89,7 +89,7 @@ func runFormatSpec(t *testing.T, spec FormatSpec) {
 				ConfigID:     spec.ConfigID,
 				InputBytes:   in.Content,
 				MimeType:     spec.MimeType,
-				FilterParams: parity.StringifyParams(spec.Params),
+				FilterParams: parity.StringifyParams(spec.BridgeParams),
 			}
 			var bridge []*model.Part
 			if in.Informational {
@@ -274,7 +274,7 @@ func runRoundTripSpec(t *testing.T, spec FormatSpec) {
 					ConfigID:     spec.ConfigID,
 					InputBytes:   in.Content,
 					MimeType:     spec.MimeType,
-					FilterParams: parity.StringifyParams(spec.Params),
+					FilterParams: parity.StringifyParams(spec.BridgeParams),
 				})
 				parity.CompareBytes(t, bridge.Output, native.Output)
 			})

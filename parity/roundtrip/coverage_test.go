@@ -483,7 +483,7 @@ func coverageScans() []formatScan {
 			// tracked as a separate divergence (DirectShape.md,
 			// test-html-block-newline.md) requiring HTML subfilter work.
 			nativeConfig: map[string]any{
-				"translateCodeBlocks": true,
+				"translate_code_blocks": true,
 			},
 			// MarkdownCanonical absorbs the last residual cosmetic
 			// differences between okapi's MarkdownFilter writer and the
@@ -511,11 +511,11 @@ func coverageScans() []formatScan {
 			// okf_po defaults to useCodeFinder=true with printf-style
 			// patterns so `%s`, `%d`, `%1$s`, `{0}`, etc. are extracted
 			// as inline codes (Spans) and not pseudo-translated as text.
-			// Native po defaults to useCodeFinder=false, so `%s` becomes
+			// Native po defaults to use_code_finder=false, so `%s` becomes
 			// `%ś` after pseudo. Match okapi by enabling the same rules.
 			nativeConfig: map[string]any{
-				"useCodeFinder": true,
-				"codeFinderRules": []any{
+				"use_code_finder": true,
+				"code_finder_rules": []any{
 					// okapi POFilter default rules, copied verbatim from
 					// net/sf/okapi/filters/po/Parameters.reset(). The
 					// conversion-letter set is exactly
@@ -551,15 +551,15 @@ func coverageScans() []formatScan {
 			// translatable values gets pseudo-translated character by
 			// character (`<b>` → `<ƀ>`).
 			nativeConfig: map[string]any{
-				"useCodeFinder": true,
-				"codeFinderRules": []any{
+				"use_code_finder": true,
+				"code_finder_rules": []any{
 					`<[^>]+>`,
 					`\{\d+(?:,[^}]+)?\}`,
 				},
-				// Decode `\:` `\=` `\#` `\!` so values match okapi's
-				// Java-spec parsing; the writer re-escapes leading `:`
-				// and `=` to keep the value parseable.
-				"useJavaEscapes": true,
+				// The native reader decodes backslash escapes as
+				// java.util.Properties does, with no option to turn it
+				// off, so `\:` `\=` `\#` `\!` already match okapi's
+				// Java-spec parsing.
 			},
 			normalizer: roundtrip.Chain{Steps: []roundtrip.Normalizer{
 				roundtrip.LFLineEndings{},
@@ -600,15 +600,15 @@ func coverageScans() []formatScan {
 			// Without these, native pseudo-translates the placeholder
 			// text while okapi's pseudo preserves it.
 			nativeConfig: map[string]any{
-				"extractNonStrings": true,
-				"useCodeFinder":     true,
+				"extract_non_strings": true,
+				"use_code_finder":     true,
 				// okapi YAMLFilter default rules, copied verbatim from
 				// net/sf/okapi/filters/yaml/Parameters.reset(). The
 				// printf letter set is wider than POFilter's because
 				// it also accepts strftime-style specifiers
 				// (Y/y/B/b/H/h/S/M/m/A/Z) — matches the okapi sample
 				// `%s, %d, {1}, \\n, \\r, \\t, {{var}} etc.`
-				"codeFinderRules": []any{
+				"code_finder_rules": []any{
 					`%(([-0+#]?)[-0+#]?)((\d\$)?)(([\d\*]*)(\.[\d\*]*)?)[dioxXucsfeEgGpnYyBbHhSMmAZ]`,
 					`(\\r\\n)|\\a|\\b|\\f|\\n|\\r|\\t|\\v`,
 					`\{\{\w.*?\}\}`,
@@ -636,8 +636,8 @@ func coverageScans() []formatScan {
 			// outside that intersection diverges. Mirror okapi's
 			// surface for parity.
 			nativeConfig: map[string]any{
-				"hasHeader":           false,
-				"translatableColumns": []any{1},
+				"has_header":           false,
+				"translatable_columns": []any{1},
 			},
 		},
 		{
@@ -652,8 +652,8 @@ func coverageScans() []formatScan {
 			// defaults to "header + everything in data rows". Mirror
 			// okapi for parity.
 			nativeConfig: map[string]any{
-				"hasHeader":           false,
-				"translatableColumns": []any{1},
+				"has_header":           false,
+				"translatable_columns": []any{1},
 			},
 		},
 
@@ -671,8 +671,8 @@ func coverageScans() []formatScan {
 				// okapi always emits a `<?xml version="1.0" encoding="UTF-8"?>`
 				// prologue even when the source had none; native preserves
 				// the source's actual prologue (often nothing).
-				"emitDeclaration":     true,
-				"declarationEncoding": "UTF-8",
+				"emit_declaration":     true,
+				"declaration_encoding": "UTF-8",
 			},
 			// XML normalizer to reach canonical-equal when okapi and
 			// native produce semantically-identical XML that differs in
@@ -706,9 +706,9 @@ func coverageScans() []formatScan {
 			// rather than the inconsistent seg-source. See
 			// docs/internals/research/xliff-okapi-compat-quirks.md.
 			nativeConfig: map[string]any{
-				"okapiCompat": map[string]any{
-					"simulateBrokenWindows1252Read": true,
-					"unwrapSingleSegMrk":            true,
+				"okapi_compat": map[string]any{
+					"simulate_broken_windows1252_read": true,
+					"unwrap_single_seg_mrk":            true,
 				},
 			},
 			// Writer-side okapi-compat: enable every flag so neokapi's
@@ -719,23 +719,23 @@ func coverageScans() []formatScan {
 			// docs/internals/research/xliff-okapi-compat-quirks.md for per-flag
 			// rationale, fixture references, and spec citations.
 			writerOverlay: map[string]any{
-				"okapiCompat": map[string]any{
+				"okapi_compat": map[string]any{
 					// Always-safe flags: these align with okapi's defaults
 					// across every fixture we've inspected.
-					"lowercaseLangSubtag":           true,
-					"stripPhaseDateAttr":            true,
-					"stripCDataCREntities":          true,
-					"hoistAltTransNotes":            true,
-					"stripAltTransSegSource":        true,
-					"reorderHeaderToolToEnd":        true,
-					"simulateBrokenWindows1252Read": true,
+					"lowercase_lang_subtag":            true,
+					"strip_phase_date_attr":            true,
+					"strip_c_data_cr_entities":         true,
+					"hoist_alt_trans_notes":            true,
+					"strip_alt_trans_seg_source":       true,
+					"reorder_header_tool_to_end":       true,
+					"simulate_broken_windows1252_read": true,
 					// Disabled: blanket strip is more aggressive than
 					// okapi. okapi PRESERVES `approved="yes"` whenever the
 					// source trans-unit had a `<target>` element (Manual-12,
 					// RB-11, SF-12-Test02 all have targets — okapi keeps
 					// `approved`). The conditional rule (next flag) is the
 					// faithful one.
-					// "stripTransUnitApprovedAttr": true,
+					// "strip_trans_unit_approved_attr": true,
 					//
 					// Mirrors okapi XLIFFFilter.java:2475 +
 					// XLIFFSkeletonWriter.java:756 — `approved` is dropped
@@ -745,13 +745,13 @@ func coverageScans() []formatScan {
 					// target). SF-12-Test03 has 944 trans-units with
 					// approved="no"; only TU id="1" has both source and
 					// target, so it keeps approved while the other 943 lose it.
-					"stripApprovedWhenNoSourceTarget": true,
+					"strip_approved_when_no_source_target": true,
 					//
 					// Now enabled: matches okapi's XLIFFFilter.java:2278
 					// rule — drops <seg-source> and unwraps target's mrk
 					// when source content != seg-source content.
 					// Implemented as a writer post-process pass.
-					"unwrapSingleSegMrk": true,
+					"unwrap_single_seg_mrk": true,
 					//
 					// Mirrors okapi XMLEncoder._encode (XMLEncoder.java:101-110):
 					// charset-aware entity escaping ONLY fires when the source
@@ -763,7 +763,7 @@ func coverageScans() []formatScan {
 					// sources), literal UTF-8 passes through. So this flag is
 					// safe to enable globally — it's an automatic no-op for
 					// UTF-8 sources.
-					"escapeBeyondLatin1AsEntities": true,
+					"escape_beyond_latin1_as_entities": true,
 				},
 			},
 		},

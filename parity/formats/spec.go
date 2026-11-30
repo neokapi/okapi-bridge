@@ -55,6 +55,7 @@ import (
 	xmlfmt "github.com/neokapi/neokapi/core/formats/xml"
 	yamlfmt "github.com/neokapi/neokapi/core/formats/yaml"
 	"github.com/neokapi/okapi-bridge/parity"
+	parityspec "github.com/neokapi/okapi-bridge/parity/spec"
 )
 
 // SkipBinary is the standard skip reason for filters whose only
@@ -165,16 +166,17 @@ type FormatSpec struct {
 	TikalConfig string // from spec.yaml tikal.config; optional -fc filter id.
 
 	// Params holds the configuration applied to both sides of the
-	// comparison. Native filters receive these via the existing
-	// DataFormatConfig.ApplyMap path (typed Go config stays the
-	// in-memory representation); the bridge receives the same keys
-	// stringified into FilterParams. Empty means each side runs with
-	// its own defaults.
-	//
-	// Use the flat names from the bridge schema's
-	// `x-okapi-flatten-path` annotations — they line up with the
-	// camelCase keys native ApplyMap implementations recognise.
+	// comparison, keyed by the native snake_case names spec.yaml
+	// declares. Native filters receive it through
+	// DataFormatConfig.ApplyMap; resolveParity renames each key to its
+	// spec.yaml `okapi_param:` into BridgeParams, which the bridge
+	// receives stringified into FilterParams. Empty means each side runs
+	// with its own defaults.
 	Params map[string]any
+
+	// BridgeParams is Params keyed by Okapi parameter names. resolveParity
+	// fills it; a row with no spec.yaml sends Params unchanged.
+	BridgeParams map[string]any
 }
 
 func ttext(s string) []byte { return []byte(s) }
@@ -252,9 +254,13 @@ func resolveParity(fs FormatSpec) (FormatSpec, error) {
 	if w := parityWriterFor(fs.ID); w != nil {
 		fs.NewWriter = w
 	}
+	fs.BridgeParams = fs.Params
 	s := idx[fs.ID]
 	if s == nil {
 		return fs, nil // residual row — no spec.yaml to source from
+	}
+	if fs.BridgeParams, err = parityspec.OkapiParams(s, fs.Params); err != nil {
+		return fs, err
 	}
 	if s.BridgeFilterClass != "" {
 		fs.BridgeFilterClass = s.BridgeFilterClass
@@ -426,13 +432,14 @@ var formatSpecs = []FormatSpec{
 		NewReader: func() format.DataFormatReader { return propertiesfmt.NewReader() },
 		// NewWriter (parityWriters), tikal corner (spec.yaml tikal:) sourced
 		// by resolveParity.
-		// extraComments=true exercises the typed-Params chain end-to-end:
+		// extra_comments=true exercises the typed-Params chain end-to-end:
 		// the native side receives it via DataFormatConfig.ApplyMap,
-		// the bridge receives it via StringifyParams → FilterParams.
+		// the bridge receives it as extraComments (its spec.yaml
+		// okapi_param) via StringifyParams → FilterParams.
 		// Both sides should recognise `;` and `//` as comment markers
 		// in addition to the standard `#`/`!`.
 		Params: map[string]any{
-			"extraComments": true,
+			"extra_comments": true,
 		},
 		Inputs: mergeInputs(
 			[]FormatInput{
